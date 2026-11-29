@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://csjup3l0o0578"]
+
+[ext_resource type="Script" uid="uid://d0ymv88ebph6r" path="res://scripts/trader.gd" id="1_m6hh3"]
+
+[node name="Node2D" type="Node2D" unique_id=1569536651]
+script = ExtResource("1_m6hh3")
+sprite_folder = "res://assets/arts/NPC/Trader_3"

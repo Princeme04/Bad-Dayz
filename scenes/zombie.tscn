@@ -1,0 +1,22 @@
+[gd_scene format=3 uid="uid://c8yxn4g6s2kpd"]
+
+[ext_resource type="Script" uid="uid://cj356c8qmsh65" path="res://scripts/zombie.gd" id="1_httt1"]
+[ext_resource type="Resource" uid="uid://danceonixbwlj" path="res://resources/balance.tres" id="2_xepks"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_78bq1"]
+size = Vector2(10, 24)
+
+[node name="CharacterBody2D" type="CharacterBody2D" unique_id=76886276]
+collision_layer = 2
+script = ExtResource("1_httt1")
+balance = ExtResource("2_xepks")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=929825301]
+shape = SubResource("RectangleShape2D_78bq1")
+
+[node name="Visual" type="ColorRect" parent="." unique_id=237001072]
+offset_left = -5.0
+offset_top = -12.0
+offset_right = 5.0
+offset_bottom = 12.0
+color = Color(4.235506e-06, 0.68855166, 0.18602356, 1)

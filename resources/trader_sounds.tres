@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="TraderSounds" format=3 uid="uid://75oo5k34djm5"]
+
+[ext_resource type="Script" uid="uid://c4xfhb3ppkl6u" path="res://scripts/trader_sounds.gd" id="1_jnbq3"]
+[ext_resource type="AudioStream" uid="uid://deqvy0ipanibs" path="res://assets/audio/freesound_community-open-bag-sound-39216.mp3" id="1_qtvjl"]
+[ext_resource type="AudioStream" uid="uid://dj3gh4p8xswit" path="res://assets/audio/freesound_community-076904_hello-can-i-help-you-38120.mp3" id="2_6h8pm"]
+[ext_resource type="AudioStream" uid="uid://c4hsha46ner0i" path="res://assets/audio/freesound_community-shush-90127.mp3" id="4_vrt1r"]
+
+[resource]
+script = ExtResource("1_jnbq3")
+greet_sounds = Array[AudioStream]([ExtResource("2_6h8pm")])
+warn_sounds = Array[AudioStream]([ExtResource("4_vrt1r")])
+close_sounds = Array[AudioStream]([ExtResource("1_qtvjl")])
+metadata/_custom_type_script = "uid://c4xfhb3ppkl6u"

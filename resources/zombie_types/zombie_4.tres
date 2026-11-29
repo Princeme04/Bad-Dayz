@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="ZombieType" format=3 uid="uid://dtdt7w5ypaj6m"]
+
+[ext_resource type="Script" uid="uid://b3lnfvtkicf71" path="res://scripts/zombie_type.gd" id="1_3t7oh"]
+
+[resource]
+script = ExtResource("1_3t7oh")
+sprite_folder = "res://assets/arts/enemy/Zombie_4"
+sprite_scale = 0.5
+metadata/_custom_type_script = "uid://b3lnfvtkicf71"

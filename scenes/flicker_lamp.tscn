@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://duu1b61bqynax"]
+
+[ext_resource type="Script" uid="uid://dfoud1h0gllcl" path="res://scripts/flicker_lamp.gd" id="1_hou0n"]
+
+[node name="FlickerLamp" type="PointLight2D" unique_id=1785843051]
+script = ExtResource("1_hou0n")
+metadata/_custom_type_script = "uid://dfoud1h0gllcl"

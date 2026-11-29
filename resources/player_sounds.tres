@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="PlayerSounds" format=3 uid="uid://dyvlrorsyuduk"]
+
+[ext_resource type="Script" uid="uid://dcfa27nk0f5qv" path="res://scripts/player_sounds.gd" id="1_232kh"]
+[ext_resource type="AudioStream" uid="uid://b00trnjcphi5m" path="res://assets/audio/Impact Gore Sfx/Impact Gore Sfx/Impact 4.wav" id="1_b0r7y"]
+[ext_resource type="AudioStream" uid="uid://dcpecclaph48n" path="res://assets/audio/floraphonic-duct-tape-2-183994.mp3" id="1_mwyp4"]
+[ext_resource type="AudioStream" uid="uid://c43rsjhoyoh2m" path="res://assets/audio/freesound_community-jumping_1-6452.mp3" id="1_ynp3k"]
+[ext_resource type="AudioStream" uid="uid://xoo2qa5k08lk" path="res://assets/audio/km007-chase-running-9109.mp3" id="4_b0r7y"]
+[ext_resource type="AudioStream" uid="uid://cwukvewpovepm" path="res://assets/audio/freesound_community-inventory-grab-36275.mp3" id="5_sdvah"]
+[ext_resource type="AudioStream" uid="uid://1myel1l222ng" path="res://assets/audio/freesound_community-concrete-footsteps-1-6265.mp3" id="5_xo7g2"]
+[ext_resource type="AudioStream" uid="uid://beaanbwgxs6j8" path="res://assets/audio/freesound_community-item-received-85572.mp3" id="6_nhdlo"]
+[ext_resource type="AudioStream" uid="uid://cw1xq22433ah3" path="res://assets/audio/freesound_community-swinging-staff-whoosh-strong-08-44658.mp3" id="7_xo7g2"]
+
+[resource]
+script = ExtResource("1_232kh")
+step_sounds = Array[AudioStream]([ExtResource("5_xo7g2")])
+step_run_sounds = Array[AudioStream]([ExtResource("4_b0r7y")])
+jump_sounds = Array[AudioStream]([ExtResource("1_ynp3k")])
+swing_sounds = Array[AudioStream]([ExtResource("7_xo7g2")])
+hit_sounds = Array[AudioStream]([ExtResource("1_b0r7y")])
+heal_sounds = Array[AudioStream]([ExtResource("1_mwyp4")])
+loot_sounds = Array[AudioStream]([ExtResource("5_sdvah")])
+pickup_sounds = Array[AudioStream]([ExtResource("6_nhdlo")])
+volume_db = -10.165
+metadata/_custom_type_script = "uid://dcfa27nk0f5qv"

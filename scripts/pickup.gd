@@ -52,6 +52,12 @@ func _physics_process(delta: float) -> void:
 
 func _draw() -> void:
 	var off := sin(_t * 4.0) * 1.5
+	var tex := ItemDB.icon_of(item_id)
+	if tex != null:
+		var k := minf(14.0 / tex.get_width(), 14.0 / tex.get_height())
+		var sz := tex.get_size() * k
+		draw_texture_rect(tex, Rect2(Vector2(-sz.x * 0.5, -sz.y - 2.0 + off), sz), false)
+		return
 	var r := Rect2(-4, -10 + off, 8, 8)
 	draw_rect(r, ItemDB.color_of(item_id))
 	draw_rect(r, Color.BLACK, false, 1.0)

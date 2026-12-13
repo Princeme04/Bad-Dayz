@@ -507,9 +507,9 @@ func _ledge_ahead() -> bool:
 
 
 ## Ray between two points relative to this zombie, against the solid world (layer 1).
-func _ray_hits(from_local: Vector2, to_local: Vector2) -> bool:
+func _ray_hits(from_offset: Vector2, to_offset: Vector2) -> bool:
 	var q := PhysicsRayQueryParameters2D.create(
-			global_position + from_local, global_position + to_local, 1)
+			global_position + from_offset, global_position + to_offset, 1)
 	# The player's body is on the same layer as the world. Without this the zombie sees
 	# the player as a wall and stops a few pixels short of attack range.
 	var ignore: Array[RID] = [get_rid()]

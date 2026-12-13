@@ -6,10 +6,10 @@ extends RefCounted
 
 const SIZE := 256
 const RADIUS := 128.0        # beam length in texture pixels
-const GLOW_RADIUS := 44.0    # small halo around the light origin so Finn's feet stay visible
+const GLOW_RADIUS := 60.0    # small halo around the light origin so Finn's feet stay visible
 
 ## Lower = light stays strong farther down the beam (1.25 was too dim at the far end).
-const BEAM_FALLOFF := 0.7
+const BEAM_FALLOFF := 0.5
 
 static var _cache := {}
 
@@ -53,4 +53,23 @@ static func radial() -> Texture2D:
 	tex.width = 128
 	tex.height = 128
 	_cache["radial"] = tex
+	return tex
+
+
+## Soft light with a wide bright core and a long gentle edge (lamps and the glow around Finn).
+## Same size as radial(): 128 px wide, so the radius is 64 px at texture_scale 1.
+static func soft() -> Texture2D:
+	if _cache.has("soft"):
+		return _cache["soft"] as Texture2D
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.3, 0.65, 1.0])
+	grad.colors = PackedColorArray([Color.WHITE, Color(0.62, 0.62, 0.62), Color(0.16, 0.16, 0.16), Color.BLACK])
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	tex.width = 128
+	tex.height = 128
+	_cache["soft"] = tex
 	return tex

@@ -704,7 +704,45 @@ tile_map_data = PackedByteArray("AAD+/wsAAQACAAAAAAD+/wwAAQACAAEAAAD//wsAAQADAAA
 tile_set = SubResource("TileSet_78bq1")
 
 [node name="CharacterBody2D" parent="." unique_id=1173735164 instance=ExtResource("1_paw1w")]
+position = Vector2(-14.02, 73.99)
+sprite_folder = "res://assets/arts/Finn"
+sprite_frame_size = 128
 sprite_scale = 0.5
+sprite_y_adjust = 0.0
+sprite_fps = 10.0
+crouch_squash = 0.7
+show_attack_flash = false
+audio_bus = "SFX"
+default_surface = "concrete"
+aim_faces_cursor = true
+melee_aim_limit_deg = 65.0
+use_arm_rig = true
+held_grip_nudge_px = Vector2(8.085, 0)
+held_rotation_deg = -126.325
+arm_hand_px = Vector2(26, 45)
+rig_body_anims = Array[String](["idle", "walk"])
+arm_turn_speed = 16.0
+flashlight_available = true
+flashlight_color = Color(1, 0.95, 0.8, 1)
+flashlight_energy = 1.4
+flashlight_origin = Vector2(5, -7)
+flashlight_shadows = true
+flashlight_auto_swap = true
+glow_enabled = true
+glow_radius_m = 3.5
+glow_energy = 0.6
+glow_color = Color(0.85, 0.9, 1, 1)
+glow_offset = Vector2(0, -2)
+glow_shadows = true
+jump_height_px = 40.0
+jump_time_to_apex = 0.38
+fall_gravity_multiplier = 1.5
+jump_cut_multiplier = 0.5
+coyote_time = 0.1
+jump_buffer_time = 0.1
+acceleration = 600.0
+friction = 900.0
+noise_ring_visible = false
 
 [node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=1273102964]
 script = ExtResource("4_x4b8f")

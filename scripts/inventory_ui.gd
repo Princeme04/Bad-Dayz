@@ -37,6 +37,7 @@ func _ready() -> void:
 	visible = false
 	_view = Control.new()
 	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST   # keep pixel art crisp
 	add_child(_view)
 	_view.draw.connect(_on_draw)
 	if player != null:
@@ -447,13 +448,36 @@ func _draw_item(r: Rect2, id: String, count: int, font: Font, alpha: float) -> v
 	var v := _view
 	var c := ItemDB.color_of(id)
 	var ri := Rect2(r.position + Vector2.ONE * 1.0, r.size - Vector2.ONE * 2.0)
-	v.draw_rect(ri, Color(c.r * 0.45, c.g * 0.45, c.b * 0.45, alpha))
+	v.draw_rect(ri, Color(c.r * 0.35, c.g * 0.35, c.b * 0.35, alpha))
 	v.draw_rect(ri, Color(c.r, c.g, c.b, alpha), false, 1.0)
-	v.draw_string(font, r.position + Vector2(3.0, 8.0), _fit(ItemDB.display_name(id), r.size.x - 4.0, 6),
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color(1, 1, 1, alpha))
+	var tex := ItemDB.icon_of(id)
+	if tex != null:
+		_draw_icon(tex, ri, alpha)
+	else:
+		v.draw_string(font, r.position + Vector2(3.0, 8.0), _fit(ItemDB.display_name(id), r.size.x - 4.0, 6),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color(1, 1, 1, alpha))
 	if count > 1:
 		v.draw_string(font, Vector2(r.position.x, r.end.y - 3.0), str(count),
 				HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 3.0, 6, Color(1.0, 1.0, 0.6, alpha))
+
+
+## Draws an item sprite fitted into a rect, turned 90 degrees when that fits the shape better
+## (a horizontal weapon sprite in a tall 1x3 bag spot).
+func _draw_icon(tex: Texture2D, ri: Rect2, alpha: float) -> void:
+	var v := _view
+	var ts := tex.get_size()
+	var turn := ri.size.x != ri.size.y and ts.x != ts.y and (ri.size.y > ri.size.x) != (ts.y > ts.x)
+	var shown := Vector2(ts.y, ts.x) if turn else ts
+	var avail := ri.size - Vector2.ONE * 2.0
+	var k := minf(avail.x / shown.x, avail.y / shown.y)
+	var center := ri.position + ri.size * 0.5
+	var tint := Color(1, 1, 1, alpha)
+	if turn:
+		v.draw_set_transform(center, PI / 2.0, Vector2.ONE)
+		v.draw_texture_rect(tex, Rect2(-ts * k * 0.5, ts * k), false, tint)
+		v.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	else:
+		v.draw_texture_rect(tex, Rect2(center - shown * k * 0.5, shown * k), false, tint)
 
 
 func _draw_info(font: Font) -> void:

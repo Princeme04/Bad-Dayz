@@ -224,6 +224,25 @@ func quick_equip(uid: int) -> String:
 	return ""
 
 
+## Weapons Finn has (equipped or in the bag), in the order ItemDB defines them.
+func owned_weapons() -> Array[String]:
+	var out: Array[String] = []
+	for id in ItemDB.weapon_ids():
+		if equipped_id("weapon") == id or count_of(id) > 0:
+			out.append(id)
+	return out
+
+
+## Equips a weapon by id (from the bag). Returns "" on success, else a message.
+func equip_weapon(id: String) -> String:
+	if equipped_id("weapon") == id:
+		return ""
+	for e in slots:
+		if e["id"] == id:
+			return quick_equip(int(e["uid"]))
+	return "That weapon is not in the bag."
+
+
 ## Moves an equipped item into the bag. Returns "" on success, else a message.
 func unequip(slot: String) -> String:
 	var id := equipped_id(slot)

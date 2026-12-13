@@ -34,6 +34,53 @@ const CROUCH_HEIGHT := 14.0
 ## Surface used when a floor has no "surface" tag (metal / concrete / carpet).
 @export var default_surface := "concrete"
 
+@export_group("Aiming")
+## Finn faces the cursor / right stick once it is used, so he can walk backwards while aiming.
+@export var aim_faces_cursor := true
+## How far up or down a wrench swing may be aimed (degrees from horizontal).
+@export var melee_aim_limit_deg := 65.0
+
+@export_group("Arm rig")
+## Separate arms drawn over the body: they hang down, and rise to point at the cursor while
+## aiming (right mouse button or left trigger, or while the flashlight is on).
+@export var use_arm_rig := true
+@export_file("*.png") var arm_front_path := "res://assets/arts/Finn/arms/arm.png"
+@export_file("*.png") var arm_back_path := "res://assets/arts/Finn/arms/armback.png"
+## Held item sprites: one PNG per item id (wrench.png, fire_axe.png, flashlight.png ...), drawn
+## pointing right. Missing files are simply not shown.
+@export_dir var held_items_folder := "res://assets/arts/held"
+## Size of held items next to the body (1 = their own pixels). Lower it if the weapons look too big.
+@export var held_scale := 1.0
+## Live tuning for whatever is in the hands (try it with Scene > Remote while the game runs):
+## moves the item through the hand, in item-image pixels. + X slides the hand toward the tip.
+@export var held_grip_nudge_px := Vector2.ZERO
+## Extra turn of the held item, in degrees.
+@export var held_rotation_deg := 0.0
+## true = the hand is drawn OVER the item's handle (a proper grip); false = the item is drawn over the hand.
+@export var held_behind_hand := true
+## Shoulder position inside the 128x128 body frame (pixels).
+@export var shoulder_px := Vector2(61.0, 80.0)
+## Shoulder joint inside the arm image, and where the hand is (pixels).
+@export var arm_pivot_px := Vector2(24.0, 23.0)
+@export var arm_hand_px := Vector2(26.0, 45.0)
+## The back arm has its own image, so it has its own joint and hand (measured from armback.png),
+## and it can sit a little behind or in front of the front shoulder (body pixels).
+@export var back_arm_pivot_px := Vector2(23.0, 23.0)
+@export var back_arm_hand_px := Vector2(30.0, 41.0)
+@export var back_shoulder_offset_px := Vector2(0.0, 0.0)
+## false = an arm only rises while aiming is "ready" (right mouse button / left trigger), and the
+## back arm also rises with the flashlight. true = that arm always points at the cursor.
+@export var front_arm_aims_always := false
+@export var back_arm_aims_always := false
+## Body animations drawn WITHOUT arms. Add "run" and "jump" once those strips are redrawn too.
+@export var rig_body_anims: Array[String] = ["idle", "walk"]
+@export var arm_turn_speed := 16.0
+## A folder with the redrawn arm-less strips (Idle.png, Walk.png ... any name that starts with the
+## animation name, so "Idleedited.png" works). Those animations replace the ones in Sprite Folder;
+## everything else (attack, hurt, death...) still comes from Sprite Folder.
+@export_dir var body_override_folder := ""
+@export_group("")
+
 # --- Flashlight (Step 9) ---
 ## F toggles it, R swaps in a battery. Beam size and battery numbers live in Balance.
 @export var flashlight_available := true
@@ -74,6 +121,18 @@ var is_dead := false
 var is_crouching := false
 var is_sprinting := false
 var facing := 1  # 1 = right, -1 = left
+## Aim direction (unit vector) from the mouse or the right stick. aim_source is "" until one is used.
+var aim_dir := Vector2.RIGHT
+var aim_source := ""
+var _arm_front: Sprite2D
+var _arm_back: Sprite2D
+var _hand_front: Node2D
+var _hand_back: Node2D
+var _held_front: Sprite2D
+var _held_back: Sprite2D
+var _held_front_id := "?"
+var _held_back_id := "?"
+var _rig_shown := false
 var inventory: Inventory
 var buffs: BuffManager
 var _chem_light: PointLight2D
@@ -170,6 +229,9 @@ func _ready() -> void:
 	inventory_ui.player = self
 	add_child(inventory_ui)
 	add_child(Interactor.new())
+	var crosshair := Crosshair.new()
+	crosshair.player = self
+	add_child(crosshair)
 	_setup_flashlight()
 	RunState.apply_to(self)
 
@@ -258,6 +320,8 @@ func _die() -> void:
 
 # ---------------------------------------------------------------- Input helpers
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		aim_source = "mouse"
 	if not OS.is_debug_build():
 		return
 	if event.is_action_pressed("debug_damage"):
@@ -268,6 +332,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		add_infection(balance.infection_per_bite)
 	elif event.is_action_pressed("debug_scrap"):
 		inventory.add_item("scrap", 10)
+	elif event.is_action_pressed("debug_guns"):
+		for gun in ["pistol", "shotgun", "rifle", "fire_axe"]:
+			if inventory.count_of(gun) == 0 and inventory.equipped_id("weapon") != gun:
+				inventory.add_item(gun, 1)   # test weapons: press P
 
 
 func _notification(what: int) -> void:
@@ -295,10 +363,16 @@ func _physics_process(delta: float) -> void:
 	if movement_locked or input_locked:
 		dir = 0.0
 
-	# Facing is locked while swinging so the hit lands where you started it
-	if dir != 0.0 and _attack_state == AttackState.NONE:
-		facing = 1 if dir > 0.0 else -1
+	# Facing is locked while swinging so the hit lands where you started it.
+	# It follows the cursor / right stick once those are used, otherwise the movement direction.
+	if _attack_state == AttackState.NONE:
+		_update_aim()
+		if _aim_enabled() and absf(aim_dir.x) > 0.12:
+			facing = 1 if aim_dir.x > 0.0 else -1
+		elif dir != 0.0:
+			facing = 1 if dir > 0.0 else -1
 		_hitbox.scale.x = facing
+		_hitbox.rotation = _melee_swing_angle()
 
 	_update_attack(delta)
 	_update_sprint(dir, delta)
@@ -345,6 +419,8 @@ func _physics_process(delta: float) -> void:
 	_update_chem_light(delta)
 	_update_noise(delta)
 	_update_animation(delta)
+	_update_rig(delta)
+	_handle_weapon_switch()
 
 
 # ---------------------------------------------------------------- Attack
@@ -410,6 +486,54 @@ func _start_attack() -> void:
 ## Exhausted swings run at 50% speed, so every phase lasts longer.
 func _phase_time(base: float) -> float:
 	return base / balance.exhausted_speed_scale if _swing_exhausted else base
+
+
+## Switch between the weapons Finn owns: keys 1-4, mouse wheel, or D-pad left.
+func _handle_weapon_switch() -> void:
+	if is_dead or input_locked or _attack_state != AttackState.NONE:
+		return
+	var owned: Array[String] = inventory.owned_weapons()
+	if owned.is_empty():
+		return
+	var cur: int = owned.find(inventory.equipped_id("weapon"))
+	var target: int = -1
+	for i in 4:
+		if i < owned.size() and Input.is_action_just_pressed("weapon_%d" % (i + 1)):
+			target = i
+	if Input.is_action_just_pressed("weapon_next"):
+		target = (cur + 1) % owned.size() if cur >= 0 else 0
+	elif Input.is_action_just_pressed("weapon_prev"):
+		target = (cur - 1 + owned.size()) % owned.size() if cur >= 0 else owned.size() - 1
+	if target >= 0 and target != cur:
+		inventory.equip_weapon(owned[target])
+
+
+## True once the mouse or the right stick has been used (and facing follows it).
+func _aim_enabled() -> bool:
+	return aim_faces_cursor and aim_source != ""
+
+
+## Reads the mouse position or the right stick into aim_dir (a unit vector from Finn's shoulder).
+func _update_aim() -> void:
+	var stick := Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down", 0.35)
+	if stick.length() > 0.35:
+		aim_source = "pad"
+		aim_dir = stick.normalized()
+		return
+	if aim_source == "mouse":
+		var shoulder := global_position + Vector2(0.0, flashlight_origin.y)
+		var to := get_global_mouse_position() - shoulder
+		if to.length() > 4.0:
+			aim_dir = to.normalized()
+
+
+## Wrench swing angle relative to the facing direction (the Area2D is mirrored by scale.x).
+func _melee_swing_angle() -> float:
+	if not _aim_enabled():
+		return 0.0
+	var a := Vector2(absf(aim_dir.x), aim_dir.y).angle()
+	var lim := deg_to_rad(melee_aim_limit_deg)
+	return clampf(a, -lim, lim) * float(facing)
 
 
 ## Stats of the equipped weapon. An item without its own value (the wrench) uses the Balance
@@ -702,8 +826,12 @@ func _update_flashlight(delta: float) -> void:
 	_light.texture_scale = balance.flashlight_range_m * buffs.mult("flashlight_range_mult") * 16.0 / FlashlightTexture.RADIUS
 	# The beam follows the facing direction with a quick turn.
 	var target_angle := 0.0 if facing >= 0 else PI
+	if _aim_enabled():
+		target_angle = aim_dir.angle()   # the beam points at the cursor
 	_light.rotation = lerp_angle(_light.rotation, target_angle, minf(18.0 * delta, 1.0))
 	_light.position = Vector2(flashlight_origin.x * facing, flashlight_origin.y)
+	if _rig_shown and _hand_back != null:
+		_light.global_position = _hand_back.global_position   # the beam leaves the hand
 
 	# Brightness: smooth on/off, and a stuttering flicker when the battery is low.
 	var target_energy := 0.0
@@ -1056,10 +1184,23 @@ func _setup_sprite() -> void:
 	if frames.get_animation_names().size() == 0:
 		push_warning("Player sprites not found in %s, keeping the ColorRect placeholder." % sprite_folder)
 		return
+	_apply_body_override(frames)
+	_arm_back = _make_arm(arm_back_path, "ArmBack")
+	if _arm_back != null:
+		add_child(_arm_back)   # added first, so it is drawn behind the body
 	_sprite = AnimatedSprite2D.new()
 	_sprite.name = "Sprite"
 	_sprite.sprite_frames = frames
 	add_child(_sprite)
+	_arm_front = _make_arm(arm_front_path, "ArmFront")
+	if _arm_front != null:
+		add_child(_arm_front)   # drawn over the body
+	if _arm_back != null:
+		_hand_back = _arm_back.get_node("Hand")
+		_held_back = _hand_back.get_node("Held")
+	if _arm_front != null:
+		_hand_front = _arm_front.get_node("Hand")
+		_held_front = _hand_front.get_node("Held")
 	if _visual:
 		_visual.visible = false
 	_layout_sprite()
@@ -1068,6 +1209,160 @@ func _setup_sprite() -> void:
 
 ## Scale and place the sprite so its feet stay on the collider's bottom edge.
 ## No crouch sheet: crouching squashes the sprite vertically.
+## Replaces idle / walk / run / jump with the strips from body_override_folder (if it has them).
+func _apply_body_override(frames: SpriteFrames) -> void:
+	if body_override_folder == "":
+		return
+	var dir := DirAccess.open(body_override_folder)
+	if dir == null:
+		push_warning("Body Override Folder not found: %s" % body_override_folder)
+		return
+	var files: Array[String] = []
+	for f in dir.get_files():
+		var base := f.trim_suffix(".import")
+		if base.to_lower().ends_with(".png") and not files.has(base):
+			files.append(base)
+	for anim in ["idle", "walk", "run", "jump"]:
+		var found := ""
+		for f in files:
+			if f.to_lower().begins_with(anim):
+				found = f
+				break
+		if found == "":
+			continue
+		var tex := load(body_override_folder.path_join(found)) as Texture2D
+		if tex == null:
+			continue
+		if frames.has_animation(anim):
+			frames.remove_animation(anim)
+		frames.add_animation(anim)
+		frames.set_animation_speed(anim, sprite_fps)
+		frames.set_animation_loop(anim, anim != "jump")
+		for i in int(tex.get_width() / float(sprite_frame_size)):
+			var piece := AtlasTexture.new()
+			piece.atlas = tex
+			piece.region = Rect2(i * sprite_frame_size, 0, sprite_frame_size, tex.get_height())
+			frames.add_frame(anim, piece)
+
+
+func _make_arm(path: String, node_name: String) -> Sprite2D:
+	if not use_arm_rig or path == "":
+		return null
+	# The Inspector may store the file as uid://... ; if that file was deleted, skip it quietly.
+	if path.begins_with("uid://"):
+		var id := ResourceUID.text_to_id(path)
+		if not ResourceUID.has_id(id):
+			push_warning("%s: arm image not found (%s). Pick the arm image again under Arm rig." % [node_name, path])
+			return null
+		path = ResourceUID.get_id_path(id)
+	if not ResourceLoader.exists(path):
+		push_warning("%s: arm image not found at %s" % [node_name, path])
+		return null
+	var tex := load(path) as Texture2D
+	if tex == null:
+		return null
+	var arm := Sprite2D.new()
+	arm.name = node_name
+	arm.texture = tex
+	arm.centered = false
+	arm.offset = -arm_pivot_px   # the node origin is the shoulder joint
+	arm.visible = false
+	var hand := Node2D.new()
+	hand.name = "Hand"
+	hand.show_behind_parent = held_behind_hand
+	hand.position = arm_hand_px - arm_pivot_px
+	arm.add_child(hand)
+	var held := Sprite2D.new()
+	held.name = "Held"
+	held.centered = false
+	held.rotation = PI / 2.0   # item art points right, the hanging arm points down
+	hand.add_child(held)
+	return arm
+
+
+## Arms are drawn only while a body animation WITHOUT arms is playing (rig_body_anims).
+func _rig_visible() -> bool:
+	if _arm_front == null or _sprite == null or is_dead or _hurt_left > 0.0:
+		return false
+	if _attack_state != AttackState.NONE:
+		return false
+	return rig_body_anims.has(str(_sprite.animation))
+
+
+func _update_rig(delta: float) -> void:
+	if _arm_front == null:
+		return
+	_rig_shown = _rig_visible()
+	_arm_front.visible = _rig_shown
+	if _arm_back != null:
+		_arm_back.visible = _rig_shown
+	if not _rig_shown:
+		return
+	var fx := float(facing)
+	var sy := sprite_scale * (crouch_squash if is_crouching else 1.0)
+	var half := sprite_frame_size / 2.0
+	var origin := _sprite.position + Vector2((shoulder_px.x - half) * sprite_scale * fx, (shoulder_px.y - half) * sy)
+	var arm_scale := Vector2(sprite_scale * fx, sy)
+	var aiming := _aim_enabled()
+	var raised := aiming and Input.is_action_pressed("aim_ready")
+	var point := aim_dir.angle() - PI / 2.0   # the arm art hangs down, so 90 degrees is "pointing right"
+	var front_up := raised or (front_arm_aims_always and aiming)
+	_pose_arm(_arm_front, origin, arm_scale, point if front_up else 0.0, delta, arm_pivot_px, arm_hand_px)
+	if _arm_back != null:
+		var back_origin := origin + Vector2(back_shoulder_offset_px.x * sprite_scale * fx, back_shoulder_offset_px.y * sy)
+		# Two-handed guns (shotgun, rifle) raise the back arm together with the front one.
+		var two_handed := float(_weapon_stats().get("two_handed", 0.0)) > 0.0
+		var back_up := raised or (flashlight_on and aiming) or (back_arm_aims_always and aiming) or (two_handed and front_up)
+		_pose_arm(_arm_back, back_origin, arm_scale, point if back_up else 0.0, delta, back_arm_pivot_px, back_arm_hand_px)
+	_set_held(_held_front, inventory.equipped_id("weapon"), true)
+	_set_held(_held_back, "flashlight" if flashlight_on else "", false)
+	for hand_node in [_hand_front, _hand_back]:
+		if hand_node != null:
+			(hand_node as Node2D).show_behind_parent = held_behind_hand
+	for held in [_held_front, _held_back]:
+		var h: Sprite2D = held
+		if h != null and h.texture != null and h.has_meta("grip"):
+			h.offset = -((h.get_meta("grip") as Vector2) + held_grip_nudge_px)
+			h.rotation = PI / 2.0 + deg_to_rad(held_rotation_deg + float(h.get_meta("rot")))
+			h.scale = Vector2.ONE * held_scale * float(h.get_meta("scale"))
+
+
+func _pose_arm(arm: Sprite2D, origin: Vector2, arm_scale: Vector2, target: float, delta: float,
+		pivot: Vector2, hand: Vector2) -> void:
+	# Read every frame, so the Arm rig values can be edited live (Scene > Remote while the game runs).
+	arm.offset = -pivot
+	(arm.get_node("Hand") as Node2D).position = hand - pivot
+	arm.position = origin
+	arm.scale = arm_scale
+	arm.rotation = lerp_angle(arm.rotation, target, minf(arm_turn_speed * delta, 1.0))
+
+
+func _set_held(spr: Sprite2D, id: String, front: bool) -> void:
+	if spr == null:
+		return
+	if front:
+		if id == _held_front_id:
+			return
+		_held_front_id = id
+	else:
+		if id == _held_back_id:
+			return
+		_held_back_id = id
+	var tex: Texture2D = null
+	if id != "":
+		tex = ItemDB.held_of(id)
+		if tex == null:
+			var path := "%s/%s.png" % [held_items_folder, id]   # old fallback: one PNG per item id
+			if ResourceLoader.exists(path):
+				tex = load(path) as Texture2D
+	spr.texture = tex
+	if tex != null:
+		var tweak: Dictionary = ItemDB.HELD_TWEAKS.get(id, {})
+		spr.set_meta("grip", ItemDB.held_grip(id, tex.get_size()))
+		spr.set_meta("rot", float(tweak.get("rot", 0.0)))
+		spr.set_meta("scale", float(tweak.get("scale", 1.0)))
+
+
 func _layout_sprite() -> void:
 	if _sprite == null:
 		return
@@ -1105,9 +1400,11 @@ func _update_animation(delta: float) -> void:
 	elif absf(velocity.x) > 10.0:
 		anim = "run" if is_sprinting else "walk"
 	_play_sprite(anim)
-	# Crouch reuses idle/walk at a slower pace
-	if is_crouching and (anim == "walk" or anim == "idle"):
-		_sprite.speed_scale = 0.6
+	# Crouch reuses idle/walk at a slower pace; walking away from where he faces plays backwards.
+	if anim == "walk" or anim == "run" or anim == "idle":
+		var backward := absf(velocity.x) > 10.0 and signf(velocity.x) != float(facing)
+		var spd := 0.6 if (is_crouching and anim != "run") else 1.0
+		_sprite.speed_scale = -spd if (backward and anim != "idle") else spd
 
 
 func _play_sprite(anim: String, restart := false, fit_seconds := 0.0) -> void:
@@ -1136,6 +1433,15 @@ func _register_inputs() -> void:
 	_add_key("sprint", [KEY_SHIFT])
 	_add_key("attack", [KEY_X])
 	_add_mouse("attack", MOUSE_BUTTON_LEFT)
+	_add_mouse("aim_ready", MOUSE_BUTTON_RIGHT)
+	_add_mouse("weapon_next", MOUSE_BUTTON_WHEEL_DOWN)
+	_add_mouse("weapon_prev", MOUSE_BUTTON_WHEEL_UP)
+	_add_joy("weapon_next", JOY_BUTTON_DPAD_LEFT)
+	_add_key("weapon_1", [KEY_1])
+	_add_key("weapon_2", [KEY_2])
+	_add_key("weapon_3", [KEY_3])
+	_add_key("weapon_4", [KEY_4])
+	_add_axis("aim_ready", JOY_AXIS_TRIGGER_LEFT, 1.0)
 	_add_joy("attack", JOY_BUTTON_X)
 	_add_key("interact", [KEY_E])
 	_add_joy("interact", JOY_BUTTON_Y)
@@ -1153,10 +1459,15 @@ func _register_inputs() -> void:
 	_add_joy("inv_quick", JOY_BUTTON_X)
 	_add_key("inv_drop", [KEY_DELETE])
 	_add_joy("inv_drop", JOY_BUTTON_RIGHT_SHOULDER)
+	_add_axis("aim_left", JOY_AXIS_RIGHT_X, -1.0)
+	_add_axis("aim_right", JOY_AXIS_RIGHT_X, 1.0)
+	_add_axis("aim_up", JOY_AXIS_RIGHT_Y, -1.0)
+	_add_axis("aim_down", JOY_AXIS_RIGHT_Y, 1.0)
 	_add_key("debug_damage", [KEY_K])
 	_add_key("debug_heal", [KEY_J])
 	_add_key("debug_infect", [KEY_L])
 	_add_key("debug_scrap", [KEY_O])
+	_add_key("debug_guns", [KEY_P])
 
 
 func _add_key(action: String, keys: Array) -> void:
@@ -1173,6 +1484,15 @@ func _add_mouse(action: String, button: MouseButton) -> void:
 		InputMap.add_action(action)
 	var ev := InputEventMouseButton.new()
 	ev.button_index = button
+	InputMap.action_add_event(action, ev)
+
+
+func _add_axis(action: String, axis: JoyAxis, value: float) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action, 0.2)
+	var ev := InputEventJoypadMotion.new()
+	ev.axis = axis
+	ev.axis_value = value
 	InputMap.action_add_event(action, ev)
 
 

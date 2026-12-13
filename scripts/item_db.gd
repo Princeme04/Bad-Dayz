@@ -47,6 +47,16 @@ const ITEMS := {
 	"fire_axe": {"name": "Fire Axe", "stack": 1, "w": 1, "h": 4, "slot": "weapon", "color": Color(0.85, 0.4, 0.2),
 		"desc": "Hits hard and staggers longer, but tires you and is loud.",
 		"stats": {"damage": 40.0, "stagger": 1.6, "stamina_cost": 40.0, "noise_mult": 1.3}},
+	# --- guns (for now they are swung like clubs; shooting comes later) ---
+	"pistol": {"name": "Pistol", "stack": 1, "w": 2, "h": 1, "slot": "weapon", "color": Color(0.35, 0.35, 0.4),
+		"desc": "Not shooting yet. Hits like a club.",
+		"stats": {"damage": 14.0, "stagger": 0.5, "stamina_cost": 18.0, "noise_mult": 0.8}},
+	"shotgun": {"name": "Shotgun", "stack": 1, "w": 4, "h": 1, "slot": "weapon", "color": Color(0.55, 0.35, 0.2),
+		"desc": "Two-handed. Not shooting yet.",
+		"stats": {"damage": 22.0, "stagger": 0.9, "stamina_cost": 28.0, "noise_mult": 1.0, "two_handed": 1.0}},
+	"rifle": {"name": "Rifle", "stack": 1, "w": 4, "h": 1, "slot": "weapon", "color": Color(0.5, 0.25, 0.2),
+		"desc": "Two-handed. Not shooting yet.",
+		"stats": {"damage": 20.0, "stagger": 0.8, "stamina_cost": 26.0, "noise_mult": 1.0, "two_handed": 1.0}},
 	# --- armor ---
 	"work_vest": {"name": "Work Vest", "stack": 1, "w": 2, "h": 2, "slot": "armor", "color": Color(0.9, 0.6, 0.15),
 		"desc": "A hi-vis vest with padding.", "stats": {"damage_reduction": 0.15}},
@@ -65,6 +75,15 @@ const ITEMS := {
 }
 
 
+## Every weapon id, in the order they are defined here (the HUD tiles follow this order).
+static func weapon_ids() -> Array[String]:
+	var out: Array[String] = []
+	for id in ITEMS:
+		if str(ITEMS[id].get("slot", "")) == "weapon":
+			out.append(str(id))
+	return out
+
+
 ## Every buff item (used for random loot).
 const BUFF_ITEMS: Array[String] = ["energy_drink", "painkillers", "antiviral_booster", "focus_pill",
 		"latex_gloves", "grip_tape", "adrenaline_shot", "power_cell", "chem_light"]
@@ -73,6 +92,81 @@ const BUFF_ITEMS: Array[String] = ["energy_drink", "painkillers", "antiviral_boo
 ## The buff this item gives when used ("" for items that cannot be used from the bag).
 static func use_of(id: String) -> String:
 	return str(ITEMS.get(id, {}).get("use", ""))
+
+
+## Where the hand grips a held item sprite (pixels in the item image). Default: 20% along the
+## length, in the middle. Override per item with a "grip": Vector2(x, y) entry.
+static func held_grip(id: String, tex_size: Vector2) -> Vector2:
+	var frac: Variant = HELD_TWEAKS.get(id, {}).get("grip_frac", null)
+	if frac is Vector2:
+		return Vector2(tex_size.x * frac.x, tex_size.y * frac.y)
+	var g: Variant = HELD_TWEAKS.get(id, {}).get("grip", ITEMS.get(id, {}).get("grip", null))
+	if g is Vector2:
+		return g
+	return Vector2(tex_size.x * 0.2, tex_size.y * 0.5)   # the hand holds the handle, a little in from the end
+
+
+# ---------------------------------------------------------------- Item sprites
+## Folder that holds your Items / Weapons / Guns folders.
+const ART_ROOT := "res://assets/arts/"
+
+## Inventory / HUD icon of each item: "<folder>/<file number>.png" inside ART_ROOT.
+## The numbers are my guesses from your folder thumbnails. Change a number to change the picture.
+## An item missing here is drawn as a colored tile with its name.
+const ICON_FILES := {
+	"scrap": "Items/100.png", "bandage": "Items/65.png", "wrench_part": "Items/77.png",
+	"battery": "Items/18.png",
+	"energy_drink": "Items/63.png", "painkillers": "Items/70.png", "antiviral_booster": "Items/62.png",
+	"focus_pill": "Items/69.png", "grip_tape": "Items/26.png", "adrenaline_shot": "Items/62.png",
+	"power_cell": "Items/17.png", "chem_light": "Items/39.png",
+	"wrench": "Weapons/21.png", "fire_axe": "Weapons/44.png",
+	"pistol": "Guns/1.png", "shotgun": "Guns/40.png", "rifle": "Guns/36.png",
+	"work_vest": "Items/46.png", "security_vest": "Items/36.png",
+	"hard_hat": "Items/33.png", "headlamp": "Items/20.png",
+	"rubber_boots": "Items/49.png", "first_aid_pouch": "Items/99.png",
+}
+
+## What Finn holds in his hand. "flashlight" is the torch (it is not an inventory item).
+## Weapons must be drawn pointing right.
+const HELD_FILES := {
+	"wrench": "Weapons/21.png", "fire_axe": "Weapons/44.png", "flashlight": "Items/20.png",
+	"pistol": "Guns/1.png", "shotgun": "Guns/40.png", "rifle": "Guns/36.png",
+}
+
+## Per-item fixes for how it sits in the hand. Any of: "grip": Vector2(x, y) = the point of the
+## sprite that sits in the hand (pixels of the item image), "rot": extra degrees, "scale": factor.
+## Example:  "fire_axe": {"grip": Vector2(6, 9), "rot": -10.0, "scale": 0.9},
+## "grip_frac": Vector2(0.3, 0.5) does the same as "grip" but as a fraction of the image size.
+const HELD_TWEAKS := {
+	"pistol": {"grip_frac": Vector2(0.3, 0.45)},
+	"shotgun": {"grip_frac": Vector2(0.38, 0.5)},
+	"rifle": {"grip_frac": Vector2(0.38, 0.5)},
+}
+
+static var _tex_cache: Dictionary = {}
+
+
+static func _tex(rel: String) -> Texture2D:
+	if rel == "":
+		return null
+	if _tex_cache.has(rel):
+		return _tex_cache[rel]
+	var path: String = ART_ROOT + rel
+	var t: Texture2D = null
+	if ResourceLoader.exists(path):
+		t = load(path) as Texture2D
+	_tex_cache[rel] = t
+	return t
+
+
+## Inventory icon (null when the item has no sprite yet).
+static func icon_of(id: String) -> Texture2D:
+	return _tex(str(ICON_FILES.get(id, "")))
+
+
+## Sprite held in the hand (null when there is none).
+static func held_of(id: String) -> Texture2D:
+	return _tex(str(HELD_FILES.get(id, "")))
 
 
 static func has(id: String) -> bool:
@@ -126,6 +220,8 @@ static func describe(id: String) -> Array[String]:
 	var parts: Array[String] = []
 	if id == "wrench":
 		parts.append("Accepts wrench upgrades")
+	if st.has("two_handed"):
+		parts.append("Two-handed")
 	if st.has("damage"):
 		parts.append("Damage %d" % int(st["damage"]))
 	if st.has("stagger"):

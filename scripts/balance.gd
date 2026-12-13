@@ -130,7 +130,7 @@ extends Resource
 @export var flashlight_drain_per_sec := 0.8      # about 2 minutes of light per full battery
 @export var flashlight_battery_restore := 50.0   # one battery item
 @export var flashlight_low_battery_pct := 20.0   # the light flickers below this
-@export var flashlight_range_m := 10.0
-@export var flashlight_half_angle_deg := 36.0
+@export var flashlight_range_m := 13.0
+@export var flashlight_half_angle_deg := 38.0
 @export var flashlight_beam_fill_rate := 70.0    # %/s of zombie detection while the beam is on it
 @export var flashlight_sight_multiplier := 1.3   # zombies see a lit player from farther away

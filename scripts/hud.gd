@@ -39,6 +39,14 @@ const QUICK := [
 @export var quick_bottom_margin := 6.0
 @export var show_inventory_hint := true
 
+@export_group("Weapon tiles")
+## Tiles in the bottom middle: every weapon you own, the equipped one is outlined. Switch with the
+## keys 1-4, the mouse wheel or D-pad left.
+@export var show_weapon_tiles := true
+@export var weapon_tile_size := 22.0
+@export var weapon_tile_gap := 3.0
+@export var weapon_tile_bottom_margin := 6.0
+
 var _rows: Dictionary = {}          # name -> {"label", "bar", "num"}
 var _battery_low_pct := 20.0
 var _battery_pct := 100.0
@@ -46,6 +54,9 @@ var _t := 0.0
 var _inventory: Inventory
 var _quick: Array[Dictionary] = []  # per QUICK entry: root, count
 var _hint: Label
+var _weapon_tiles: Array[Dictionary] = []   # pool: root, bg, icon, mark, key, frame
+var _weapon_name: Label
+var _held_folder := "res://assets/arts/held"
 var _buffs: BuffManager
 var _chips: Array[Dictionary] = []   # pool of buff chips: root, swatch, code, time
 
@@ -79,14 +90,18 @@ func _ready() -> void:
 	_on_battery_changed(player.battery, player.balance.flashlight_battery_max)
 
 	_buffs = player.buffs
+	_held_folder = str(player.get("held_items_folder"))
 	_inventory = player.inventory
 	_inventory.changed.connect(_refresh_quick)
+	_inventory.changed.connect(_refresh_weapons)
 	_refresh_quick()
+	_refresh_weapons()
 
 
 func _on_resized() -> void:
 	UiScale.apply(self)
 	_layout_quick()
+	_refresh_weapons()
 
 
 # ------------------------------------------------------------------ Bars
@@ -205,6 +220,99 @@ func _make_chip() -> Dictionary:
 	time.position = Vector2(1.0, 6.0)
 	root.add_child(time)
 	return {"root": root, "swatch": swatch, "code": code, "time": time}
+
+
+# ------------------------------------------------------------------ Weapon tiles
+func _refresh_weapons() -> void:
+	if _inventory == null:
+		return
+	if _weapon_name == null:
+		_weapon_name = _make_label("", font_size, Color(1.0, 0.9, 0.6))
+		add_child(_weapon_name)
+	var owned: Array[String] = []
+	if show_weapon_tiles:
+		owned = _inventory.owned_weapons()
+	var equipped := _inventory.equipped_id("weapon")
+	# With no weapon at all, one "fists" tile is shown as the equipped one.
+	var ids: Array[String] = owned.duplicate()
+	if ids.is_empty() and show_weapon_tiles:
+		ids.append("")
+	var d := UiScale.design_size(get_viewport())
+	var count := mini(ids.size(), 4)
+	var total := count * (weapon_tile_size + weapon_tile_gap) - weapon_tile_gap
+	var x0 := (d.x - total) / 2.0
+	var y := d.y - weapon_tile_size - weapon_tile_bottom_margin
+	for i in count:
+		if i >= _weapon_tiles.size():
+			_weapon_tiles.append(_make_weapon_tile())
+		var t: Dictionary = _weapon_tiles[i]
+		var id: String = ids[i]
+		var on := id == equipped
+		var root: Control = t["root"]
+		root.visible = true
+		root.position = Vector2(x0 + i * (weapon_tile_size + weapon_tile_gap), y)
+		root.modulate.a = 1.0 if on else 0.55
+		(t["bg"] as ColorRect).color = Color(0.2, 0.17, 0.1, 0.85) if on else Color(0, 0, 0, 0.6)
+		(t["frame"] as ReferenceRect).border_color = Color(1.0, 0.85, 0.4) if on else Color(1, 1, 1, 0.25)
+		(t["key"] as Label).text = str(i + 1)
+		_set_tile_icon(t, id)
+		if on:
+			_weapon_name.text = ItemDB.display_name(id) if id != "" else "Fists"
+	for i in range(count, _weapon_tiles.size()):
+		(_weapon_tiles[i]["root"] as Control).visible = false
+	_weapon_name.visible = count > 0
+	_weapon_name.position = Vector2(d.x * 0.5 - _weapon_name.get_minimum_size().x * 0.5, y - 7.0)
+
+
+func _set_tile_icon(t: Dictionary, id: String) -> void:
+	var icon: TextureRect = t["icon"]
+	var mark: Label = t["mark"]
+	var tex: Texture2D = null
+	if id != "":
+		tex = ItemDB.icon_of(id)
+		if tex == null:
+			tex = ItemDB.held_of(id)
+		if tex == null:
+			var path := "%s/%s.png" % [_held_folder, id]
+			if ResourceLoader.exists(path):
+				tex = load(path) as Texture2D
+	if tex != null:
+		icon.texture = tex
+		icon.visible = true
+		mark.visible = false
+	else:
+		icon.visible = false
+		mark.visible = true
+		mark.text = ItemDB.display_name(id).substr(0, 2).to_upper() if id != "" else "--"
+		mark.add_theme_color_override("font_color", ItemDB.color_of(id) if id != "" else Color(0.8, 0.8, 0.8))
+
+
+func _make_weapon_tile() -> Dictionary:
+	var s := weapon_tile_size
+	var root := Control.new()
+	root.size = Vector2(s, s)
+	add_child(root)
+	var bg := ColorRect.new()
+	bg.size = Vector2(s, s)
+	root.add_child(bg)
+	var icon := TextureRect.new()
+	icon.position = Vector2(2, 2)
+	icon.size = Vector2(s - 4.0, s - 4.0)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	root.add_child(icon)
+	var mark := _make_label("", font_size + 1, Color.WHITE)
+	mark.position = Vector2(3, 3)
+	root.add_child(mark)
+	var key := _make_label("", maxi(font_size - 1, 4), Color(0.8, 0.8, 0.85))
+	key.position = Vector2(2, -2)
+	root.add_child(key)
+	var frame := ReferenceRect.new()
+	frame.size = Vector2(s, s)
+	frame.border_width = 1.0
+	frame.editor_only = false
+	root.add_child(frame)
+	return {"root": root, "bg": bg, "icon": icon, "mark": mark, "key": key, "frame": frame}
 
 
 # ------------------------------------------------------------------ Bottom-left icons

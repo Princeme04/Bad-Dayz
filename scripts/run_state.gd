@@ -16,9 +16,12 @@ static var battery := -1.0
 ## Equipment and bag size, saved with the items.
 static var equipped: Dictionary = {}
 static var bag_level := 0
+static var run_start_msec := 0
 
 
 static func checkpoint(player) -> void:
+	if run_start_msec <= 0:
+		run_start_msec = Time.get_ticks_msec()
 	has_snapshot = true
 	hp = player.hp
 	infection = player.infection_pct
@@ -31,7 +34,8 @@ static func checkpoint(player) -> void:
 
 
 static func apply_to(player) -> void:
-	# The flashlight charge is restored even before the first checkpoint.
+	if run_start_msec <= 0:
+		run_start_msec = Time.get_ticks_msec()
 	if battery >= 0.0:
 		player.battery = battery
 		if died:
@@ -46,11 +50,24 @@ static func apply_to(player) -> void:
 	player.wrench_damage_bonus = wrench_damage_bonus
 	player.wrench_stagger_bonus = wrench_stagger_bonus
 	if died:
-		# After a death, never restart nearly dead / nearly infected (placeholders in Balance)
 		player.hp = maxf(player.hp, player.balance.player_max_hp * player.balance.respawn_min_hp_fraction)
 		player.infection_pct = minf(player.infection_pct, player.balance.respawn_max_infection)
 		died = false
 	player.inventory.changed.emit()
+
+
+static func elapsed_seconds() -> float:
+	if run_start_msec <= 0:
+		return 0.0
+	return maxf(0.0, float(Time.get_ticks_msec() - run_start_msec) / 1000.0)
+
+
+static func scrap_count() -> int:
+	var total := 0
+	for entry in slots:
+		if str(entry.get("id", "")) == "scrap":
+			total += int(entry.get("count", 0))
+	return total
 
 
 static func reset() -> void:
@@ -62,3 +79,4 @@ static func reset() -> void:
 	battery = -1.0
 	equipped = {}
 	bag_level = 0
+	run_start_msec = Time.get_ticks_msec()

@@ -3,11 +3,16 @@ extends Node2D
 ## Stairwell / elevator at the end of a floor. Origin = bottom-centre.
 ## GDD win condition: reach it holding the right keycard while no enemy is grappling you.
 
-@export_file("*.tscn") var next_scene := ""      # empty = final exit (win screen)
-@export var required_card := ""                  # e.g. "keycard_2"; empty = no card needed
+const DEFAULT_OPEN_SOUND_PATH := "res://assets/audio/dragon-studio-open-door-stock-sfx-454246.mp3"
+
+@export_file("*.tscn") var next_scene := ""
+@export var required_card := ""
 @export var size_px := Vector2(14, 28)
 @export var label := "Tangga darurat"
 @export var hold_time := 0.5
+@export var open_sound: AudioStream
+@export var open_sound_volume_db := -4.0
+@export var audio_bus := "SFX"
 
 var highlighted := false
 var _player
@@ -15,6 +20,9 @@ var _player
 
 func _ready() -> void:
 	add_to_group("interactables")
+	AudioBuses.ensure()
+	if open_sound == null and ResourceLoader.exists(DEFAULT_OPEN_SOUND_PATH):
+		open_sound = load(DEFAULT_OPEN_SOUND_PATH) as AudioStream
 	await get_tree().process_frame
 	_player = get_tree().get_first_node_in_group("player")
 
@@ -57,6 +65,7 @@ func set_highlight(on: bool) -> void:
 
 
 func finish(player, _interactor) -> void:
+	_play_open_sound()
 	var scene := get_tree().current_scene
 	if next_scene == "":
 		if scene.has_method("win"):
@@ -64,6 +73,21 @@ func finish(player, _interactor) -> void:
 	else:
 		RunState.checkpoint(player)
 		get_tree().change_scene_to_file(next_scene)
+
+
+func _play_open_sound() -> void:
+	if open_sound == null:
+		return
+	AudioBuses.ensure()
+	var sfx := AudioStreamPlayer.new()
+	sfx.process_mode = Node.PROCESS_MODE_ALWAYS
+	sfx.stream = open_sound
+	sfx.volume_db = open_sound_volume_db
+	sfx.pitch_scale = randf_range(0.98, 1.04)
+	sfx.bus = audio_bus if AudioServer.get_bus_index(audio_bus) != -1 else "Master"
+	sfx.finished.connect(sfx.queue_free)
+	get_tree().root.add_child(sfx)
+	sfx.play()
 
 
 func _grappled(player) -> bool:

@@ -9,16 +9,26 @@
 [ext_resource type="AudioStream" uid="uid://1myel1l222ng" path="res://assets/audio/freesound_community-concrete-footsteps-1-6265.mp3" id="5_xo7g2"]
 [ext_resource type="AudioStream" uid="uid://beaanbwgxs6j8" path="res://assets/audio/freesound_community-item-received-85572.mp3" id="6_nhdlo"]
 [ext_resource type="AudioStream" uid="uid://cw1xq22433ah3" path="res://assets/audio/freesound_community-swinging-staff-whoosh-strong-08-44658.mp3" id="7_xo7g2"]
+[ext_resource type="AudioStream" uid="uid://e3ginqd88cy5" path="res://assets/audio/freesound_community-jump-landing-30946.mp3" id="8_land1"]
+[ext_resource type="AudioStream" uid="uid://c237k6tt65i6u" path="res://assets/audio/freesound_community-steps-in-empty-room-on-concrete-69166.mp3" id="9_conc1"]
+[ext_resource type="AudioStream" uid="uid://gn55dsvpal4y" path="res://assets/audio/soumages-running-363346.mp3" id="10_run2"]
+[ext_resource type="AudioStream" uid="uid://boaae61vwb4b8" path="res://assets/audio/freesound_community-item-pick-up-38258.mp3" id="11_pick2"]
+[ext_resource type="AudioStream" uid="uid://efqgvr3chmy6" path="res://assets/audio/Impact Gore Sfx/Impact Gore Sfx/Impact 1.wav" id="12_hit1"]
+[ext_resource type="AudioStream" uid="uid://4eep7mjq8klq" path="res://assets/audio/Impact Gore Sfx/Impact Gore Sfx/Impact 2.wav" id="13_hit2"]
+[ext_resource type="AudioStream" uid="uid://j3dib0iha1bw" path="res://assets/audio/Impact Gore Sfx/Impact Gore Sfx/Impact 3.wav" id="14_hit3"]
 
 [resource]
 script = ExtResource("1_232kh")
 step_sounds = Array[AudioStream]([ExtResource("5_xo7g2")])
-step_run_sounds = Array[AudioStream]([ExtResource("4_b0r7y")])
+step_run_sounds = Array[AudioStream]([ExtResource("4_b0r7y"), ExtResource("10_run2")])
 jump_sounds = Array[AudioStream]([ExtResource("1_ynp3k")])
+land_sounds = Array[AudioStream]([ExtResource("8_land1")])
+step_concrete_sounds = Array[AudioStream]([ExtResource("9_conc1")])
+step_concrete_run_sounds = Array[AudioStream]([ExtResource("4_b0r7y"), ExtResource("10_run2")])
 swing_sounds = Array[AudioStream]([ExtResource("7_xo7g2")])
-hit_sounds = Array[AudioStream]([ExtResource("1_b0r7y")])
+hit_sounds = Array[AudioStream]([ExtResource("12_hit1"), ExtResource("13_hit2"), ExtResource("14_hit3"), ExtResource("1_b0r7y")])
 heal_sounds = Array[AudioStream]([ExtResource("1_mwyp4")])
 loot_sounds = Array[AudioStream]([ExtResource("5_sdvah")])
-pickup_sounds = Array[AudioStream]([ExtResource("6_nhdlo")])
+pickup_sounds = Array[AudioStream]([ExtResource("6_nhdlo"), ExtResource("11_pick2")])
 volume_db = -10.165
 metadata/_custom_type_script = "uid://dcfa27nk0f5qv"

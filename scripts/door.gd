@@ -6,16 +6,22 @@ extends StaticBody2D
 
 enum Kind { JAMMED, KEYCARD }
 
+const DEFAULT_OPEN_SOUND_PATH := "res://assets/audio/dragon-studio-open-door-stock-sfx-454246.mp3"
+
 @export var kind := Kind.JAMMED
 @export var keycard_id := "keycard_1"
 @export var size_px := Vector2(16, 48)
 @export var bash_time := 1.0
+@export var open_sound: AudioStream
+@export var open_sound_volume_db := -4.0
+@export var audio_bus := "SFX"
 
 var is_open := false
 var highlighted := false
 
 var _player
 var _shape: CollisionShape2D
+var _sfx: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -29,6 +35,7 @@ func _ready() -> void:
 	_shape.shape = r
 	_shape.position = Vector2(0, -size_px.y / 2.0)
 	add_child(_shape)
+	_setup_audio()
 	await get_tree().process_frame
 	_player = get_tree().get_first_node_in_group("player")
 
@@ -76,12 +83,32 @@ func finish(player, interactor) -> void:
 	is_open = true
 	highlighted = false
 	_shape.set_deferred("disabled", true)
+	_play_open_sound()
 	if kind == Kind.JAMMED:
 		player.emit_noise(player.balance.door_break_noise_radius_m, player.balance.burst_detection_gain)
 		interactor.popup("Pintu jebol!", Color(1.0, 0.6, 0.3), 0)
 	else:
 		interactor.popup("Akses diterima", Color(0.5, 1.0, 0.6), 0)
 	queue_redraw()
+
+
+func _setup_audio() -> void:
+	AudioBuses.ensure()
+	if open_sound == null and ResourceLoader.exists(DEFAULT_OPEN_SOUND_PATH):
+		open_sound = load(DEFAULT_OPEN_SOUND_PATH) as AudioStream
+	_sfx = AudioStreamPlayer.new()
+	_sfx.name = "DoorSound"
+	_sfx.bus = audio_bus if AudioServer.get_bus_index(audio_bus) != -1 else "Master"
+	add_child(_sfx)
+
+
+func _play_open_sound() -> void:
+	if _sfx == null or open_sound == null:
+		return
+	_sfx.stream = open_sound
+	_sfx.volume_db = open_sound_volume_db
+	_sfx.pitch_scale = randf_range(0.85, 0.95) if kind == Kind.JAMMED else randf_range(0.98, 1.04)
+	_sfx.play()
 
 
 func _draw() -> void:

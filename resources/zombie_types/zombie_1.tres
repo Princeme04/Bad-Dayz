@@ -1,9 +1,18 @@
 [gd_resource type="Resource" script_class="ZombieType" format=3 uid="uid://dhhqk5cdibgvy"]
 
 [ext_resource type="Script" uid="uid://b3lnfvtkicf71" path="res://scripts/zombie_type.gd" id="1_cono5"]
+[ext_resource type="AudioStream" uid="uid://cvt0p4j22dsfo" path="res://assets/audio/freesound_community-zombie-moan-44932.mp3" id="2_moan1"]
+[ext_resource type="AudioStream" uid="uid://bsknq7xq51g6b" path="res://assets/audio/dragon-studio-zombie-sound-357975.mp3" id="3_alrt1"]
+[ext_resource type="AudioStream" uid="uid://cx2yrh8ovibfy" path="res://assets/audio/freesound_community-zombie-bite-96528.mp3" id="4_bite1"]
+[ext_resource type="AudioStream" uid="uid://chel7wl5ivop6" path="res://assets/audio/dragon-studio-zombie-dying-sound-357974.mp3" id="5_die1"]
 
 [resource]
 script = ExtResource("1_cono5")
 sprite_folder = "res://assets/arts/enemy/Zombie_1"
 sprite_scale = 0.5
+idle_sounds = Array[AudioStream]([ExtResource("2_moan1")])
+alert_sounds = Array[AudioStream]([ExtResource("3_alrt1")])
+attack_sounds = Array[AudioStream]([ExtResource("4_bite1")])
+death_sounds = Array[AudioStream]([ExtResource("5_die1")])
+voice_volume_db = -18.0
 metadata/_custom_type_script = "uid://b3lnfvtkicf71"
